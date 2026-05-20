@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家庭教育文案生成工具</title>
+<style>
+  :root {
+    --bg: #F5F4F0; --surface: #FFFFFF; --surface2: #F0EFE9; --border: #E2E0D8;
+    --text: #1A1917; --text2: #6B6860; --text3: #A09D98;
+    --accent: #1A1917; --accent-bg: #1A1917; --accent-text: #F5F4F0;
+    --green: #3D7A5A; --red: #C0392B; --badge-bg: #EDECEA; --badge-text: #6B6860;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #111110; --surface: #1C1C1A; --surface2: #242422; --border: #2E2D2A;
+    --text: #F0EDE8; --text2: #8A8780; --text3: #5A5855;
+    --accent: #F0EDE8; --accent-bg: #F0EDE8; --accent-text: #111110;
+    --green: #5AAF82; --red: #E05A4A; --badge-bg: #2A2A28; --badge-text: #8A8780;
+    --shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; transition: background 0.3s, color 0.3s; }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 20px; height: 48px; display: flex; align-items: center; justify-content: space-between; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+  .header-left h1 { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); }
+  .header-left p { font-size: 11px; color: var(--text3); margin-top: 1px; letter-spacing: 0.01em; }
+  .theme-toggle { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface2); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; transition: all 0.2s; flex-shrink: 0; }
+  .theme-toggle:hover { border-color: var(--text3); }
+  .layout { display: flex; height: calc(100vh - 48px); margin-top: 48px; }
+  .panel-left { width: 360px; flex-shrink: 0; overflow-y: auto; border-right: 1px solid var(--border); background: var(--surface); }
+  .panel-left::-webkit-scrollbar { width: 4px; }
+  .panel-left::-webkit-scrollbar-track { background: transparent; }
+  .panel-left::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .panel-right { flex: 1; overflow-y: auto; background: var(--bg); padding: 20px; }
+  .section { border-bottom: 1px solid var(--border); padding: 14px 16px; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; letter-spacing: 0.03em; text-transform: uppercase; }
+  .card-title .badge { background: var(--badge-bg); color: var(--badge-text); font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; font-weight: 500; letter-spacing: 0.02em; }
+  textarea, input, select { width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit; transition: border-color 0.15s, background 0.15s; outline: none; color: var(--text); background: var(--surface2); }
+  textarea:focus, input:focus, select:focus { border-color: var(--text3); background: var(--surface); }
+  textarea { resize: vertical; line-height: 1.65; }
+  select { cursor: pointer; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .btn-generate { width: 100%; padding: 11px; background: var(--accent-bg); color: var(--accent-text); border: none; border-radius: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; transition: opacity 0.15s; margin-top: 6px; }
+  .btn-generate:hover { opacity: 0.85; }
+  .btn-generate:disabled { opacity: 0.35; cursor: not-allowed; }
+  .loading { display: none; text-align: center; padding: 40px; color: var(--text3); }
+  .loading .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--text2); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 14px; }
+  .loading p { font-size: 13px; letter-spacing: 0.02em; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .results { display: none; }
+  .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .result-header h3 { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.03em; text-transform: uppercase; }
+  .btn-copy-all { padding: 5px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; font-size: 12px; cursor: pointer; color: var(--text2); font-weight: 500; transition: all 0.15s; }
+  .btn-copy-all:hover { border-color: var(--text3); color: var(--text); }
+  .copy-all-success { color: var(--green); font-size: 12px; font-weight: 500; }
+  .copy-item { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .copy-item-header { background: var(--surface); padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); gap: 8px; }
+  .copy-num { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; flex: 1; }
+  .copy-item-actions { display: flex; gap: 6px; align-items: center; }
+  .btn-copy { padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; cursor: pointer; color: var(--text2); transition: all 0.15s; white-space: nowrap; }
+  .btn-copy:hover { border-color: var(--text3); color: var(--text); }
+  .btn-copy.copied { background: var(--green); border-color: var(--green); color: white; }
+  .btn-star { padding: 4px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; cursor: pointer; color: var(--text2); transition: all 0.15s; white-space: nowrap; }
+  .btn-star:hover { border-color: var(--text3); color: var(--text); }
+  .btn-star:disabled { opacity: 0.6; cursor: not-allowed; }
+  .copy-text { padding: 16px; font-size: 15px; line-height: 1.9; color: var(--text); white-space: pre-wrap; }
+  .api-row { display: flex; gap: 8px; align-items: flex-end; }
+  .api-row input { flex: 1; font-family: "SF Mono", "Fira Code", monospace; font-size: 12px; }
+  .btn-save-key { padding: 8px 14px; background: var(--green); color: white; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; white-space: nowrap; font-weight: 500; transition: opacity 0.15s; }
+  .btn-save-key:hover { opacity: 0.85; }
+  .key-status { font-size: 12px; margin-top: 6px; }
+  .key-ok { color: var(--green); }
+  .key-missing { color: var(--red); }
+  .api-type-tabs { display: flex; gap: 0; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .api-tab { flex: 1; padding: 8px; text-align: center; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--surface2); color: var(--text3); border: none; transition: all 0.15s; letter-spacing: 0.01em; }
+  .api-tab.active { background: var(--accent-bg); color: var(--accent-text); }
+  .proxy-row { margin-top: 10px; }
+  .proxy-recommend { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; color: var(--text2); margin-top: 8px; line-height: 1.7; }
+  .error-msg { background: var(--surface2); border: 1px solid var(--red); border-radius: 6px; padding: 10px 14px; color: var(--red); font-size: 13px; margin-top: 10px; display: none; }
+  .tip { font-size: 12px; color: var(--text3); margin-top: 6px; line-height: 1.6; }
+  .count-badge { background: var(--badge-bg); color: var(--badge-text); font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .example-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .example-item { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .example-item-header { background: var(--surface2); padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .example-item-label { font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.05em; text-transform: uppercase; }
+  .btn-del-example { background: none; border: none; color: var(--text3); font-size: 16px; cursor: pointer; line-height: 1; padding: 0 2px; transition: color 0.15s; }
+  .btn-del-example:hover { color: var(--red); }
+  .example-item textarea { border: none; border-radius: 0; background: var(--surface); font-size: 13px; padding: 10px 12px; min-height: 80px; color: var(--text); }
+  .example-item textarea:focus { border: none; box-shadow: none; background: var(--surface); }
+  .btn-add-example { width: 100%; padding: 8px; border: 1px dashed var(--border); border-radius: 6px; background: none; color: var(--text3); font-size: 12px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.02em; }
+  .btn-add-example:hover { border-color: var(--text2); color: var(--text2); background: var(--surface2); }
+  .example-empty { text-align: center; padding: 14px; color: var(--text3); font-size: 12px; border: 1px dashed var(--border); border-radius: 6px; margin-bottom: 10px; }
+  .mode-tabs { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+  .mode-tab { flex: 1; padding: 7px; text-align: center; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--surface2); color: var(--text3); border: none; transition: all 0.15s; }
+  .mode-tab.active { background: var(--accent-bg); color: var(--accent-text); }
+  .history-item { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .history-item-header { background: var(--surface); padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; }
+  .history-item-header:hover { background: var(--badge-bg); }
+  .history-meta { font-size: 12px; color: var(--text2); }
+  .history-meta strong { color: var(--text); font-size: 13px; }
+  .history-actions { display: flex; gap: 6px; }
+  .btn-history-expand { padding: 3px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; cursor: pointer; color: var(--text2); }
+  .btn-history-del { padding: 3px 8px; background: none; border: none; color: var(--text3); font-size: 16px; cursor: pointer; line-height: 1; transition: color 0.15s; }
+  .btn-history-del:hover { color: var(--red); }
+  .history-body { display: none; padding: 14px; }
+  .history-body.open { display: block; }
+  .history-empty { text-align: center; padding: 20px; color: var(--text3); font-size: 12px; }
+  .collapsible-header { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; }
+  .collapsible-header .card-title { margin-bottom: 0; }
+  .collapse-arrow { font-size: 11px; color: var(--text3); transition: transform 0.2s; }
+  .collapse-arrow.open { transform: rotate(180deg); }
+  .collapsible-body { overflow: hidden; transition: max-height 0.25s ease; }
+  .collapsible-body.closed { max-height: 0 !important; }
+  .result-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; color: var(--text3); font-size: 13px; border: 1px dashed var(--border); border-radius: 10px; gap: 8px; }
+  .result-placeholder .icon { font-size: 32px; opacity: 0.4; }
+  .history-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>文案生成工具</h1>
+    <p>粘贴爆款文案 · 选择话题 · 一键生成</p>
+  </div>
+  <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="切换主题">☀</button>
+</div>
+
+<div class="layout">
+
+  <!-- 左栏：设置区 -->
+  <div class="panel-left">
+
+    <!-- API 设置（折叠） -->
+    <div class="section">
+      <div class="collapsible-header" onclick="toggleCollapse('api-body','api-arrow')">
+        <div class="card-title" style="margin-bottom:0">API 设置 <span class="badge">首次填写一次</span></div>
+        <span class="collapse-arrow" id="api-arrow">▼</span>
+      </div>
+      <div class="collapsible-body closed" id="api-body" style="max-height:400px">
+        <div style="padding-top:14px">
+          <div class="api-type-tabs">
+            <button class="api-tab" id="tab-proxy" onclick="switchApiType('proxy')">中转站（推荐）</button>
+            <button class="api-tab" id="tab-official" onclick="switchApiType('official')">官方 API</button>
+          </div>
+          <div id="proxy-section">
+            <div class="proxy-recommend">推荐 <strong>API易（apiyi.com）</strong>：国内直连，比官方便宜约30%。<br>注册：<strong>api.apiyi.com/register</strong> → Token 页面获取 Key</div>
+            <div class="proxy-row" style="margin-top:10px;"><label>中转站地址</label><input type="text" id="proxyBaseUrl" placeholder="https://api.apiyi.com" value="https://api.apiyi.com"></div>
+            <div class="proxy-row" style="margin-top:10px;"><label>API Key</label><div class="api-row"><input type="password" id="apiKeyInput" placeholder="Token 页面获取" autocomplete="off"><button class="btn-save-key" onclick="saveApiKey()">保存</button></div></div>
+          </div>
+          <div id="official-section" style="display:none;">
+            <div style="margin-top:10px;"><label>Claude 官方 API Key</label><div class="api-row"><input type="password" id="apiKeyInputOfficial" placeholder="sk-ant-api03-..." autocomplete="off"><button class="btn-save-key" onclick="saveApiKey()">保存</button></div><p class="tip" style="margin-top:6px;">console.anthropic.com → API Keys</p></div>
+          </div>
+          <div class="key-status" id="keyStatus" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 固定范例库（折叠） -->
+    <div class="section">
+      <div class="collapsible-header" onclick="toggleCollapse('lib-body','lib-arrow')">
+        <div class="card-title" style="margin-bottom:0">固定范例库 <span class="badge">爆款文案</span></div>
+        <span class="collapse-arrow" id="lib-arrow">▼</span>
+      </div>
+      <div class="collapsible-body closed" id="lib-body" style="max-height:600px">
+        <div style="padding-top:12px">
+          <p class="tip" style="margin-bottom:10px;">存入效果最好的文案，每次生成都会参考风格和结构。</p>
+          <div class="example-list" id="exampleList"></div>
+          <button class="btn-add-example" onclick="addExample()">＋ 添加爆款范例</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 生成参数 -->
+    <div class="section">
+      <div class="card-title">生成参数</div>
+
+      <div style="margin-bottom:12px;">
+        <label>参考文案来源</label>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tab-today" onclick="switchRefMode('today')">今日爆款</button>
+          <button class="mode-tab" id="tab-lib" onclick="switchRefMode('lib')">只用范例库</button>
+        </div>
+        <div id="today-ref-section">
+          <label>今天刷到的爆款文案 <span style="font-weight:400;color:var(--text3)">（粘贴1-3条）</span></label>
+          <textarea id="refContent" rows="5" placeholder="粘贴今天刷到的爆款文案..."></textarea>
+        </div>
+        <div id="lib-ref-section" style="display:none;">
+          <p class="tip" style="padding:8px 10px;background:var(--surface2);border-radius:6px;">直接使用固定范例库中的文案作为参考。</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>话题方向</label>
+          <select id="topic">
+            <option value="孩子沉迷手机/游戏">沉迷手机/游戏</option>
+            <option value="孩子厌学/不想上学">厌学/不想上学</option>
+            <option value="青春期叛逆/亲子冲突">青春期叛逆</option>
+            <option value="孩子成绩差/学习动力不足">成绩差/学习动力</option>
+            <option value="孩子情绪管理/焦虑抑郁">情绪管理/焦虑</option>
+            <option value="亲子沟通/孩子不听话">亲子沟通</option>
+            <option value="孩子自信心不足/内向">自信心/内向</option>
+            <option value="custom">自定义...</option>
+          </select>
+          <input type="text" id="customTopic" placeholder="输入自定义话题" style="display:none;margin-top:6px;">
+        </div>
+        <div>
+          <label>年龄段</label>
+          <select id="ageGroup">
+            <option value="6-10岁（小学低年级）">6-10岁</option>
+            <option value="10-13岁（小学高年级/初中）" selected>10-13岁</option>
+            <option value="12-15岁（初中）">12-15岁</option>
+            <option value="15-18岁（高中）">15-18岁</option>
+            <option value="6-18岁（全年龄段）">全年龄段</option>
+          </select>
+        </div>
+        <div>
+          <label>生成数量</label>
+          <select id="genCount">
+            <option value="5" selected>5条</option>
+            <option value="8">8条</option>
+            <option value="10">10条</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label>产品信息</label>
+        <input type="text" id="productInfo" value="11块钱5天直播课训练营">
+      </div>
+
+      <div style="margin-top:12px;">
+        <label>补充规则 <span style="font-weight:400;color:var(--text3)">（可选）</span></label>
+        <textarea id="customRules" rows="2" placeholder="额外要求，每次生成都会遵守..."></textarea>
+      </div>
+
+      <button class="btn-generate" id="generateBtn" onclick="generate()">生成文案</button>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+  </div>
+
+  <!-- 右栏：结果区 -->
+  <div class="panel-right">
+
+    <!-- 加载中 -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>AI 正在生成文案，请稍候…</p>
+    </div>
+
+    <!-- 占位 -->
+    <div id="resultPlaceholder" class="result-placeholder">
+      <div class="icon">✦</div>
+      <div>生成的文案将在这里显示</div>
+    </div>
+
+    <!-- 结果 -->
+    <div class="results" id="results" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;">
+      <div class="result-header">
+        <h3>生成结果 <span class="count-badge" id="resultCount"></span></h3>
+        <button class="btn-copy-all" onclick="copyAll()">复制全部</button>
+      </div>
+      <div id="copyAllStatus"></div>
+      <div id="resultList"></div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div class="history-card" id="historyCard" style="display:none;">
+      <div class="card-title">历史记录 <span class="badge" id="historyCount"></span>
+        <button onclick="clearHistory()" style="margin-left:auto;padding:3px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;cursor:pointer;color:var(--red);font-weight:400;">清空</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'claude_api_key_jiaoyu';
+const STORAGE_TYPE = 'claude_api_type_jiaoyu';
+const STORAGE_PROXY = 'claude_api_proxy_jiaoyu';
+const STORAGE_EXAMPLES = 'jiaoyu_examples_v2';
+const STORAGE_RULES = 'jiaoyu_custom_rules';
+const STORAGE_REF_MODE = 'jiaoyu_ref_mode';
+const STORAGE_HISTORY = 'jiaoyu_history';
+
+// ── 历史记录 ─────────────────────────────────────────────
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_HISTORY)) || []; }
+  catch { return []; }
+}
+function saveToHistory(topic, ageGroup, copies) {
+  const list = loadHistory();
+  list.unshift({ id: Date.now(), time: new Date().toLocaleString('zh-CN'), topic, ageGroup, copies });
+  if (list.length > 30) list.splice(30);
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list));
+  renderHistory();
+}
+function deleteHistory(id) {
+  const list = loadHistory().filter(h => h.id !== id);
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(list));
+  renderHistory();
+}
+function clearHistory() {
+  if (!confirm('确定清空所有历史记录？')) return;
+  localStorage.removeItem(STORAGE_HISTORY);
+  renderHistory();
+}
+function toggleHistoryBody(id) {
+  const el = document.getElementById('hbody-' + id);
+  el.classList.toggle('open');
+}
+function renderHistory() {
+  const list = loadHistory();
+  const card = document.getElementById('historyCard');
+  const el = document.getElementById('historyList');
+  const badge = document.getElementById('historyCount');
+  if (list.length === 0) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  badge.textContent = list.length + ' 条';
+  el.innerHTML = list.map(h => `
+    <div class="history-item">
+      <div class="history-item-header" onclick="toggleHistoryBody(${h.id})">
+        <div class="history-meta"><strong>${h.topic}</strong> · ${h.ageGroup} · ${h.copies.length}条文案<br>${h.time}</div>
+        <div class="history-actions">
+          <button class="btn-history-expand">展开</button>
+          <button class="btn-history-del" onclick="event.stopPropagation();deleteHistory(${h.id})">×</button>
+        </div>
+      </div>
+      <div class="history-body" id="hbody-${h.id}">
+        ${h.copies.map((c, i) => `
+          <div class="copy-item" style="margin-bottom:10px;">
+            <div class="copy-item-header">
+              <span class="copy-num">文案 ${i + 1}</span>
+              <button class="btn-copy" onclick="navigator.clipboard.writeText(${JSON.stringify(c)}).then(()=>{this.textContent='已复制 ✓';this.classList.add('copied');setTimeout(()=>{this.textContent='复制';this.classList.remove('copied')},2000)})">复制</button>
+            </div>
+            <div class="copy-text">${escapeHtml(c)}</div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+// ── 范例库 ──────────────────────────────────────────────
+function loadExamples() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_EXAMPLES)) || []; }
+  catch { return []; }
+}
+function saveExamples(list) { localStorage.setItem(STORAGE_EXAMPLES, JSON.stringify(list)); }
+function renderExamples() {
+  const list = loadExamples();
+  const el = document.getElementById('exampleList');
+  if (list.length === 0) {
+    el.innerHTML = '<div class="example-empty">还没有范例，点下方按钮添加你们效果最好的爆款文案</div>';
+    return;
+  }
+  el.innerHTML = list.map((text, i) => `
+    <div class="example-item">
+      <div class="example-item-header">
+        <span class="example-item-label">范例 ${i + 1}</span>
+        <button class="btn-del-example" onclick="deleteExample(${i})" title="删除">×</button>
+      </div>
+      <textarea rows="4" oninput="updateExample(${i}, this.value)">${escapeHtml(text)}</textarea>
+    </div>`).join('');
+}
+function addExample() {
+  const list = loadExamples();
+  list.push('');
+  saveExamples(list);
+  renderExamples();
+  const textareas = document.querySelectorAll('#exampleList textarea');
+  if (textareas.length) textareas[textareas.length - 1].focus();
+}
+function deleteExample(idx) {
+  const list = loadExamples();
+  list.splice(idx, 1);
+  saveExamples(list);
+  renderExamples();
+}
+function updateExample(idx, val) {
+  const list = loadExamples();
+  list[idx] = val;
+  saveExamples(list);
+}
+
+// ── 参考模式切换 ─────────────────────────────────────────
+function switchRefMode(mode) {
+  const isToday = mode === 'today';
+  document.getElementById('today-ref-section').style.display = isToday ? 'block' : 'none';
+  document.getElementById('lib-ref-section').style.display = isToday ? 'none' : 'block';
+  document.getElementById('tab-today').classList.toggle('active', isToday);
+  document.getElementById('tab-lib').classList.toggle('active', !isToday);
+  localStorage.setItem(STORAGE_REF_MODE, mode);
+}
+
+function init() {
+  const savedType = localStorage.getItem(STORAGE_TYPE) || 'proxy';
+  switchApiType(savedType, true);
+
+  const savedKey = localStorage.getItem(STORAGE_KEY);
+  const savedProxy = localStorage.getItem(STORAGE_PROXY);
+  if (savedProxy) document.getElementById('proxyBaseUrl').value = savedProxy;
+  if (savedKey) {
+    document.getElementById('apiKeyInput').value = savedKey;
+    document.getElementById('apiKeyInputOfficial').value = savedKey;
+    document.getElementById('keyStatus').innerHTML = '<span class="key-ok">✓ API Key 已保存</span>';
+  } else {
+    document.getElementById('keyStatus').innerHTML = '<span class="key-missing">未设置 API Key，请先填写并保存</span>';
+  }
+
+  const savedRules = localStorage.getItem(STORAGE_RULES);
+  if (savedRules) document.getElementById('customRules').value = savedRules;
+  document.getElementById('customRules').addEventListener('input', function() {
+    localStorage.setItem(STORAGE_RULES, this.value);
+  });
+
+  const savedMode = localStorage.getItem(STORAGE_REF_MODE) || 'today';
+  switchRefMode(savedMode);
+
+  document.getElementById('topic').addEventListener('change', function() {
+    document.getElementById('customTopic').style.display = this.value === 'custom' ? 'block' : 'none';
+  });
+
+  renderExamples();
+  renderHistory();
+
+  const savedTheme = localStorage.getItem('jiaoyu_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  document.getElementById('themeBtn').textContent = savedTheme === 'dark' ? '☾' : '☀';
+}
+
+function switchApiType(type, silent) {
+  const isProxy = type === 'proxy';
+  document.getElementById('proxy-section').style.display = isProxy ? 'block' : 'none';
+  document.getElementById('official-section').style.display = isProxy ? 'none' : 'block';
+  document.getElementById('tab-proxy').classList.toggle('active', isProxy);
+  document.getElementById('tab-official').classList.toggle('active', !isProxy);
+  if (!silent) localStorage.setItem(STORAGE_TYPE, type);
+}
+
+function saveApiKey() {
+  const type = localStorage.getItem(STORAGE_TYPE) || 'proxy';
+  const isProxy = type === 'proxy';
+  const keyEl = isProxy ? document.getElementById('apiKeyInput') : document.getElementById('apiKeyInputOfficial');
+  const key = keyEl.value.trim();
+
+  if (!key) {
+    document.getElementById('keyStatus').innerHTML = '<span class="key-missing">请输入 API Key</span>';
+    return;
+  }
+  if (!isProxy && !key.startsWith('sk-ant-')) {
+    document.getElementById('keyStatus').innerHTML = '<span class="key-missing">官方 Key 格式不对，应以 sk-ant- 开头</span>';
+    return;
+  }
+
+  localStorage.setItem(STORAGE_KEY, key);
+  if (isProxy) {
+    const proxy = document.getElementById('proxyBaseUrl').value.trim().replace(/\/$/, '');
+    if (proxy) localStorage.setItem(STORAGE_PROXY, proxy);
+  }
+  document.getElementById('keyStatus').innerHTML = '<span class="key-ok">✓ 保存成功！</span>';
+}
+
+function getApiConfig() {
+  const type = localStorage.getItem(STORAGE_TYPE) || 'proxy';
+  const key = localStorage.getItem(STORAGE_KEY) || '';
+  const isProxy = type === 'proxy';
+  const proxyBase = (localStorage.getItem(STORAGE_PROXY) || document.getElementById('proxyBaseUrl').value || 'https://api.apiyi.com').replace(/\/$/, '');
+  const endpoint = isProxy ? `${proxyBase}/v1/messages` : 'https://api.anthropic.com/v1/messages';
+  return { key, endpoint, isProxy };
+}
+
+function getTopic() {
+  const sel = document.getElementById('topic').value;
+  if (sel === 'custom') return document.getElementById('customTopic').value.trim() || '孩子教育';
+  return sel;
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('errorMsg').style.display = 'none';
+}
+
+async function generate() {
+  hideError();
+  const { key, endpoint, isProxy } = getApiConfig();
+  if (!key) { showError('请先填写并保存 API Key'); return; }
+
+  const refMode = localStorage.getItem(STORAGE_REF_MODE) || 'today';
+  const todayRef = document.getElementById('refContent').value.trim();
+  const examples = loadExamples().filter(e => e.trim());
+
+  if (refMode === 'today' && !todayRef) { showError('请粘贴今天的参考爆款文案'); return; }
+  if (refMode === 'lib' && examples.length === 0) { showError('固定范例库是空的，请先添加范例，或切换到"今日爆款"模式'); return; }
+
+  const topic = getTopic();
+  const ageGroup = document.getElementById('ageGroup').value;
+  const genCount = document.getElementById('genCount').value;
+  const productInfo = document.getElementById('productInfo').value.trim() || '11块钱5天直播课训练营';
+  const customRules = document.getElementById('customRules').value.trim();
+
+  let refSection = '';
+  if (examples.length > 0) {
+    refSection += `【固定范例库——我们自己的爆款文案，风格必须高度对齐】\n`;
+    examples.forEach((e, i) => { refSection += `范例${i+1}：\n${e.trim()}\n\n`; });
+  }
+  if (refMode === 'today' && todayRef) {
+    refSection += `【今日对标爆款——今天刷到的高赞视频文案，结构和钩子重点参考】\n${todayRef}\n`;
+  }
+
+  const customRulesSection = customRules ? `\n【额外规则——必须严格遵守】\n${customRules}\n` : '';
+
+  const systemPrompt = `你是一个在视频号/小红书深耕家庭教育赛道的资深文案操盘手。
+
+你的受众是：35岁以上的妈妈为主、爸爸为辅，孩子6-18岁，正在经历手机成瘾、青春期叛逆、厌学、学习动力不足、内驱力不足等困境，她们刷到视频时要么已经崩溃，要么开始担心。
+
+你写文案时的思维顺序是：
+先想"这句话能让她停下来吗" → 再想"她会觉得说的是我家孩子吗" → 最后想"她会有冲动点击吗"
+
+你不是在写文章，你是在跟一个焦虑又努力的妈妈说话。
+
+【注意规则——违反任何一条直接重写】
+
+共情原则：
+✗ 禁止指责或暗示家长有问题（"你这样做是错的""父母的问题导致..."）
+✓ 问题永远出在方法上，不在家长身上——家长已经很努力了，只是还没找到对的方法
+
+语言规则：
+✗ 禁止书面词：首先、其次、然后、总之、综上、因此、所以
+✗ 禁止说教腔：作为家长、我们应该、孩子需要
+✗ 禁止空洞形容词：非常、十分、极其、特别
+✗ 禁止长句：一句话超过18字必须拆开
+✗ 禁止按天介绍课程内容：第一天讲xxx、第二天讲xxx（模板化，一眼AI）
+✗ 禁止段落之间用转折词过渡，直接换场景
+✗ 禁止照搬参考文案的句式，只借结构（钩子→痛点→归因→产品→CTA）和逻辑
+
+口语化标准：
+✓ 用"你"直接对话，不用"家长们""各位家长"
+✓ 用"咱"拉近距离："咱当妈的都知道"
+✓ 自问自答："那怎么办呢？我告诉你"
+✓ 反问制造共鸣："你家孩子是不是也这样？"
+✓ 用真实买家语言描述痛点：拖拉磨蹭、玻璃心、躺平、摆烂、顶嘴、内驱力不足
+✓ 短句为主，一句话不超过18字，超过必须拆开
+✓ 口语化开头词：别慌、说真的、我跟你说、你知道吗、先别急
+✓ 用具体数字增加真实感：两小时、3小时、11块钱、5天、70多种话术
+✗ 禁止"孩子"，统一用"你家孩子"
+
+平台违禁词：
+✗ 抑郁、恐吓、霸凌、威胁
+✗ 分数、考试、提分、加分、写作业、百分比
+✗ 仅需、快速、保证、孩子这辈子就毁了
+✗ 点击左下角链接
+
+CTA素材库——直接调用或基于此迭代新话术：
+价格锚点："11块钱连一杯奶茶都不到"
+紧迫感："你早一天学，孩子就早一天变" / "助教名额没了不补" / "趁我还没改主意，赶紧带回家" / "黄金期就这几年，错过了再也补不回来"
+承诺："学完你会来谢我" / "10年后你的孩子会感谢你今天的选择" / "用了没感觉随时找我，不好用算我的"
+权威感："黄导深耕家庭教育十几年，帮助几万家庭重建亲子关系，腾讯智慧育儿年度教育领军人物"
+课程效果："教育孩子就像喝水一样简单" / "这是给普通家庭逆风翻盘的一次机会" / "孩子自己就能做到自动自发去学习、去感恩、改掉坏习惯"`;
+
+  const userPrompt = `${refSection}
+【任务目标】
+基于以上参考文案的风格、节奏、钩子类型，写${genCount}条全新原创口播文案，话题：${topic}，孩子年龄段：${ageGroup}，产品：${productInfo}。
+${customRulesSection}
+好文案的三个标准：
+1. 家长看完第一句就停下来（钩子够强）
+2. 看完中间觉得"说的就是我家孩子"（场景够真）
+3. 看完结尾有冲动点击（CTA够有力）
+
+硬性要求：字数600-1000字（正常语速口播2分钟以内）/ 课程介绍内容占全文50%以上 / 每条至少4个钩子（开头2个+中间1个+结尾1个）/ ${genCount}条之间开头和核心场景不得雷同
+
+【创作流程——按步骤思考，不要直接输出】
+
+第一步：确定这条文案要唤醒哪类家长
+- 试过很多方法、累了的 → 降低决策门槛（拿来就用、百宝箱）
+- 还没意识到严重性的 → 数据和后果放大恐惧
+- 每天经历但不知道怎么破的 → 具体场景触发共鸣
+- 觉得方法没问题但效果不好的 → 反话+权威背书
+${genCount}条要覆盖不同类型，不能全部针对同一类家长
+
+第二步：写开头（前15字必须抓人）——开头要快，短句冲击
+按分配的钩子类型写，用绝对性词语，加入家长没听过的新奇角度或新奇观点：
+A. 反常识型："越管孩子越叛逆，99%的家长都搞反了……"
+B. 数字冲击型："孩子每天玩手机超过两小时……"
+C. 场景代入型："昨晚你家孩子是不是又……"
+D. 反问型："孩子磨蹭你吼他，你觉得这样有用吗？"
+E. 身份认同型："带过几万个家庭之后，我发现……"
+${genCount}条按顺序循环，5条则A/B/C/D/E各一次，不得重复
+
+第三步：写痛点场景——中间要慢，持续制造焦虑+深度共情
+用真实买家语言：拖拉磨蹭、玻璃心、躺平、摆烂、顶嘴、内驱力不足、休学、不去学校
+让家长觉得"说的就是我家孩子"
+共情要有深度：不只是"你很累"，要说出家长内心最深的那句话——"你不是不爱孩子，你是真的不知道该怎么办了"
+
+第四步：归因转移+共情
+不是孩子的问题，是方法的问题
+拔高家长形象：你已经很努力了，只是还没找到对的方法
+
+第五步：产品引出——课程介绍占全文50%以上
+突出效果，不按天列课程
+可用素材：5天直播课、70多种实用话术、修复亲子关系、孩子主动放下手机、激发内驱力、培养自信、金牌助教一对一跟进服务
+
+第六步：结尾CTA（至少50字，植入"${productInfo}"）——结尾要快，反复强调
+从CTA素材库调用或迭代，组合至少3种：价格锚点+紧迫感+承诺+权威感
+结尾要反复提：课程内容→课程效果→不买会错过什么
+
+【输出前自检——不合格直接重写】
+□ 字数是否在600-1000字？课程介绍是否占全文50%以上？每条是否有至少4个钩子（开头2个+中间1个+结尾1个）？
+□ 有没有出现禁用词（首先/其次/然后/总之/综上/因此/所以/非常/十分/极其/特别/抑郁/恐吓/霸凌/威胁/分数/考试/提分/加分/写作业/百分比/仅需/快速/保证）？
+□ 有没有说教腔或指责家长？
+□ 有没有按天介绍课程内容（第一天讲xxx、第二天讲xxx）？
+□ 痛点到产品的过渡是否自然？有没有突然跳转？
+□ CTA是否超过50字且组合了至少3种方式？结尾是否反复提了课程内容+效果+不买会错过什么？
+□ ${genCount}条钩子类型是否各不相同？
+□ ${genCount}条之间开头、核心场景、痛点描述是否雷同？
+
+【输出格式——严格按此格式，不加任何额外说明】
+
+文案1：
+[正文]
+
+文案2：
+[正文]
+
+（以此类推）`;
+
+  document.getElementById('generateBtn').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01'
+  };
+  if (!isProxy) headers['anthropic-dangerous-direct-browser-calls'] = 'true';
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 6000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      if (response.status === 401) throw new Error('API Key 无效，请检查是否填写正确');
+      if (response.status === 429) throw new Error('请求太频繁，请等待1分钟后重试');
+      throw new Error(err.error?.message || `请求失败 (${response.status})`);
+    }
+
+    const data = await response.json();
+    renderResults(data.content[0].text, parseInt(genCount));
+
+  } catch (e) {
+    showError('生成失败：' + e.message);
+  } finally {
+    document.getElementById('generateBtn').disabled = false;
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function renderResults(text, count) {
+  const copies = [];
+  const regex = /文案\d+[：:]\s*([\s\S]*?)(?=文案\d+[：:]|$)/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    const content = match[1].trim();
+    if (content) copies.push(content);
+  }
+  if (copies.length === 0) copies.push(text.trim());
+
+  document.getElementById('resultCount').textContent = `共 ${copies.length} 条`;
+  const list = document.getElementById('resultList');
+  list.innerHTML = '';
+
+  copies.forEach((copy, i) => {
+    list.innerHTML += `
+      <div class="copy-item">
+        <div class="copy-item-header">
+          <span class="copy-num">文案 ${i + 1}</span>
+          <div class="copy-item-actions">
+            <button class="btn-star" onclick="saveAsExample(this, ${i})">⭐ 存为范例</button>
+            <button class="btn-copy" onclick="copySingle(this, ${i})">复制</button>
+          </div>
+        </div>
+        <div class="copy-text">${escapeHtml(copy)}</div>
+      </div>`;
+  });
+
+  window._generatedCopies = copies;
+  saveToHistory(document.getElementById('topic').value === 'custom' ? document.getElementById('customTopic').value : document.getElementById('topic').value, document.getElementById('ageGroup').value, copies);
+  document.getElementById('resultPlaceholder').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function copySingle(btn, idx) {
+  navigator.clipboard.writeText(window._generatedCopies[idx]).then(() => {
+    btn.textContent = '已复制 ✓';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '复制'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyAll() {
+  if (!window._generatedCopies) return;
+  const all = window._generatedCopies.map((c, i) => `【文案${i+1}】\n${c}`).join('\n\n---\n\n');
+  navigator.clipboard.writeText(all).then(() => {
+    const el = document.getElementById('copyAllStatus');
+    el.innerHTML = '<p class="copy-all-success" style="margin-bottom:10px">✓ 已复制全部文案到剪贴板</p>';
+    setTimeout(() => { el.innerHTML = ''; }, 3000);
+  });
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toggleCollapse(bodyId, arrowId) {
+  const body = document.getElementById(bodyId);
+  const arrow = document.getElementById(arrowId);
+  body.classList.toggle('closed');
+  arrow.classList.toggle('open');
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeBtn').textContent = isDark ? '☀' : '☾';
+  localStorage.setItem('jiaoyu_theme', isDark ? 'light' : 'dark');
+}
+
+function saveAsExample(btn, idx) {
+  const copy = window._generatedCopies[idx];
+  if (!copy) return;
+  const list = loadExamples();
+  list.push(copy);
+  saveExamples(list);
+  renderExamples();
+  btn.textContent = '✓ 已存入范例库';
+  btn.disabled = true;
+  setTimeout(() => { btn.textContent = '⭐ 存为范例'; btn.disabled = false; }, 2000);
+}
+
+init();
+</script>
+</body>
+</html>
